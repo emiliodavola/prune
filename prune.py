@@ -1347,14 +1347,19 @@ def load_plan(path: Path) -> dict[str, Any]:
         The parsed plan.
 
     Raises:
-        SystemExit: When the file is missing, not JSON, or not a plan.
+        SystemExit: When the file is missing, unreadable, not UTF-8, not JSON,
+            or not a plan.
     """
     try:
         data: Any = json.loads(s=path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         raise SystemExit(f"No existe el plan: {path}")
+    except UnicodeDecodeError:
+        raise SystemExit(f"El plan no está en UTF-8 válido: {path}")
     except json.JSONDecodeError as exc:
         raise SystemExit(f"El plan no es JSON válido ({path}): {exc}")
+    except OSError as exc:
+        raise SystemExit(f"No se pudo leer el plan ({path}): {exc}")
     if not isinstance(data, dict) or not isinstance(data.get("entries"), list):
         raise SystemExit(f"El plan no tiene el formato esperado: {path}")
     return data
@@ -1366,10 +1371,17 @@ def save_plan(path: Path, plan: dict[str, Any]) -> None:
     Args:
         path: Destination file.
         plan: Plan document to write.
+
+    Raises:
+        SystemExit: When the destination cannot be written.
     """
-    path.write_text(
-        data=json.dumps(obj=plan, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
-    )
+    try:
+        path.write_text(
+            data=json.dumps(obj=plan, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+    except OSError as exc:
+        raise SystemExit(f"No se pudo escribir el plan ({path}): {exc}")
 
 
 def plan_entries(plan: dict[str, Any]) -> list[PlanEntry]:

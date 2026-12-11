@@ -569,6 +569,34 @@ class PlanTests(FixtureCase):
         self.assertTrue(loaded["entries"][0]["selected"])
         self.assertEqual(prune.selection_summary(loaded), (1, 10))
 
+    def test_save_plan_reports_an_unwritable_destination(self) -> None:
+        """An unwritable plan path must fail cleanly, not dump a traceback."""
+        plan = {"version": prune.PLAN_VERSION, "entries": []}
+
+        # A directory is never a valid plan file, so the write fails as OSError
+        # on every platform without touching permissions or the real filesystem.
+        with self.assertRaises(SystemExit) as caught:
+            prune.save_plan(self.root, plan)
+
+        self.assertIn(str(self.root), str(caught.exception.code))
+
+    def test_load_plan_reports_an_unreadable_path(self) -> None:
+        """A plan path that cannot be read must fail cleanly, with the path."""
+        with self.assertRaises(SystemExit) as caught:
+            prune.load_plan(self.root)
+
+        self.assertIn(str(self.root), str(caught.exception.code))
+
+    def test_load_plan_reports_invalid_utf8(self) -> None:
+        """Undecodable plan bytes must fail cleanly, naming the file."""
+        plan_path = self.root / "roto.json"
+        plan_path.write_bytes(b"\xff\xfe\x00")
+
+        with self.assertRaises(SystemExit) as caught:
+            prune.load_plan(plan_path)
+
+        self.assertIn(str(plan_path), str(caught.exception.code))
+
 
 if __name__ == "__main__":
     unittest.main()
